@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collect fees — direct call</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; background:#0b0d10; color:#e6e9ef; font:14px/1.5 -apple-system,SF Pro Text,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width: 620px; margin: 0 auto; padding: 30px 20px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  .card { background: #12161c; border: 1px solid #1e242d; border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+  button { background: #2b6cf6; color: #fff; border: 0; border-radius: 9px; padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer; margin-right: 8px; }
+  button:disabled { opacity: .45; cursor: default; }
+  input { background:#0b0d10; border:1px solid #2a323d; color:#e6e9ef; border-radius:8px; padding:7px 10px; width:180px; font:inherit; }
+  .mono { font-family: ui-monospace, SF Mono, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  #out { color: #8b93a1; }
+  .ok { color: #39c07a; } .err { color: #e06a6a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Uniswap V3 collect — direct call</h1>
+  <div class="card">
+    <div style="margin-bottom:10px">Position (tokenId): <input id="tid" type="number" value="77481"></div>
+    <div style="margin-bottom:10px">Recipient: <span id="rcpt" class="mono">—</span></div>
+    <button id="btnConnect">Connect wallet</button>
+    <button id="btnSend" disabled>Collect fees (direct tx)</button>
+  </div>
+  <div class="card">
+    <div id="out">Not connected.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const NPM = '0xc0836e5b058bbe22ae2266e1ac488a1a0fd8dce8';
+  const SEL = '0xfc6f7865'; // collect((uint256,address,uint128,uint128))
+  const MAX128 = (2n ** 128n - 1n).toString(16);
+  let account = null;
+  const el = id => document.getElementById(id);
+  const eth = () => window.ethereum;
+  const rpc = (m, p) => eth().request({ method: m, params: p || [] });
+  const pad = (hex, n) => hex.padStart(n, '0');
+
+  async function connect() {
+    const accs = await rpc('eth_requestAccounts');
+    account = accs[0];
+    el('rcpt').textContent = account;
+    el('btnSend').disabled = false;
+    const cid = await rpc('eth_chainId');
+    if (cid.toLowerCase() !== '0xdef1') {
+      try { await rpc('wallet_switchEthereumChain', [{ chainId: '0xdef1' }]); }
+      catch (e) { el('out').textContent = 'Switch to Ink (chainId 0xdef1) first'; }
+    }
+    el('out').textContent = 'Ready.';
+  }
+
+  function calldata(tid) {
+    return SEL
+      + pad(BigInt(tid).toString(16), 64)
+      + pad(account.slice(2).toLowerCase(), 64)
+      + pad(MAX128, 64)
+      + pad(MAX128, 64);
+  }
+
+  async function send() {
+    try {
+      const tid = el('tid').value.trim();
+      const data = calldata(tid);
+      el('out').textContent = 'Sending… confirm in wallet';
+      const hash = await rpc('eth_sendTransaction', [{
+        from: account, to: NPM, value: '0x0', data
+      }]);
+      el('out').textContent = 'sent: ' + hash;
+      for (let i = 0; i < 40; i++) {
+        const r = await rpc('eth_getTransactionReceipt', [hash]);
+        if (r) { el('out').innerHTML = '<span class="ok">confirmed: ' + hash + '</span>'; return; }
+        await new Promise(x => setTimeout(x, 700));
+      }
+      el('out').textContent = 'no receipt yet: ' + hash;
+    } catch (e) {
+      el('out').innerHTML = '<span class="err">' + (e.message || e) + '</span>';
+    }
+  }
+
+  el('btnConnect').onclick = connect;
+  el('btnSend').onclick = send;
+  if (eth()) rpc('eth_accounts').then(accs => { if (accs && accs.length) { account = accs[0]; el('rcpt').textContent = account; el('btnSend').disabled = false; el('out').textContent = 'Ready.'; } });
+})();
+</script>
+</body>
+</html>
