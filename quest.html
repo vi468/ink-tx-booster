@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink Mastery quest helper</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0b0d10; color:#e6e9ef; font:14px/1.55 -apple-system,SF Pro Text,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:700px; margin:0 auto; padding:26px 18px 60px; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  .sub { color:#8b93a1; font-size:13px; margin-bottom:20px; }
+  .step { background:#12161c; border:1px solid #1e242d; border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .step h2 { font-size:15px; margin:0 0 6px; }
+  .step p { color:#8b93a1; margin:0 0 10px; font-size:13px; }
+  .step.done { border-color:#2c6b45; }
+  button { background:#2b6cf6; color:#fff; border:0; border-radius:9px; padding:9px 14px; font-size:13.5px; font-weight:600; cursor:pointer; margin:0 8px 8px 0; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.ghost { background:#1c222b; color:#cfd6e2; }
+  input { background:#0b0d10; border:1px solid #2a323d; color:#e6e9ef; border-radius:8px; padding:7px 10px; width:150px; font:inherit; }
+  a { color:#6ea8ff; }
+  .mono { font-family:ui-monospace,SF Mono,Menlo,monospace; font-size:12px; word-break:break-all; }
+  .row { display:flex; justify-content:space-between; gap:10px; padding:2px 0; }
+  .k { color:#8b93a1; }
+  #log { background:#0b0d10; border:1px solid #1e242d; border-radius:10px; padding:10px 12px; max-height:180px; overflow:auto;
+         font-family:ui-monospace,SF Mono,Menlo,monospace; font-size:12px; color:#a9b2c0; white-space:pre-wrap; }
+  .ok { color:#39c07a; } .err { color:#e06a6a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ink Mastery — quest helper</h1>
+  <div class="sub" id="sub"></div>
+
+  <div class="step" id="st0">
+    <h2>0 · <span id="t0"></span></h2>
+    <div class="row"><span class="k" id="l0a"></span><span id="bal" class="mono">—</span></div>
+    <div class="row"><span class="k" id="l0b"></span><span id="balw" class="mono">—</span></div>
+    <div class="row"><span class="k" id="l0c"></span><span id="tick" class="mono">—</span></div>
+    <button id="btnConnect" data-i18n="btnConnect"></button>
+  </div>
+
+  <div class="step" id="st1">
+    <h2>1 · <span id="t1"></span></h2>
+    <p id="p1"></p>
+    <div class="row"><span class="k" id="l1"></span><a id="linkDinero" target="_blank" rel="noopener" href="https://ink.dinero.xyz">ink.dinero.xyz →</a></div>
+    <div style="margin-top:10px">
+      <input id="wrapAmt" type="number" step="0.0001" value="0.002"> ETH
+      <button id="btnWrap" disabled data-i18n="btnWrap"></button>
+    </div>
+    <div class="row"><span class="k" id="l1b"></span><span id="wethBal" class="mono">—</span></div>
+  </div>
+
+  <div class="step" id="st2">
+    <h2>2 · <span id="t2"></span></h2>
+    <p id="p2"></p>
+    <button id="btnApprove" disabled data-i18n="btnApprove"></button>
+    <span class="mono" id="apprState"></span>
+  </div>
+
+  <div class="step" id="st3">
+    <h2>3 · <span id="t3"></span></h2>
+    <p id="p3"></p>
+    <input id="lpAmt" type="number" step="0.0001" value="0.001"> iETH
+    <button id="btnMint" disabled data-i18n="btnMint"></button>
+    <div class="row"><span class="k" id="l3r"></span><span id="mintInfo" class="mono">—</span></div>
+  </div>
+
+  <div class="step" id="st4">
+    <h2>4 · <span id="t4"></span></h2>
+    <p id="p4"></p>
+    <button class="ghost" id="btnLinkSwap" data-i18n="btnLinkSwap"></button>
+  </div>
+
+  <div class="step" id="st5">
+    <h2>5 · <span id="t5"></span></h2>
+    <p id="p5"></p>
+    <div class="row"><span class="k" id="l5"></span><input id="tid" type="number" placeholder="tokenId"></div>
+    <button id="btnCollect" disabled data-i18n="btnCollect"></button>
+  </div>
+
+  <div class="step" id="st6">
+    <h2>6 · <span id="t6"></span></h2>
+    <p id="p6"></p>
+    <a href="https://guild.xyz/inkonchain/roles" target="_blank" rel="noopener">Guild → Ink Mastery → Check access →</a>
+  </div>
+
+  <div id="log"></div>
+</div>
+<script>
+(() => {
+  const LANG = ((navigator.languages && navigator.languages[0]) || navigator.language || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  const I18N = {
+    ru: {
+      sub: 'Роль Ink Mastery (Guild) — шаги для пары WETH/iETH: добавить ликвидность, накопить комиссию свапом, забрать её.',
+      btnConnect: 'Подключить кошелёк',
+      t0: 'кошелёк и пул',
+      l0a: 'iETH в кошельке', l0b: 'WETH в кошельке', l0c: 'текущий тик пула (WETH/iETH 0.01%)',
+      t1: 'получить iETH и WETH',
+      p1: 'iETH минтится на Dinero за ETH. WETH — обёртка ETH, вот кнопка:',
+      l1: 'Минт iETH:', l1b: 'WETH после:', btnWrap: 'Обернуть ETH → WETH',
+      t2: 'разрешения для NFT-менеджера',
+      p2: 'Разреши контракту 0xc083…dce8 брать iETH и WETH — без этого не добавить ликвидность.',
+      btnApprove: 'Approve iETH + WETH',
+      t3: 'добавить ликвидность WETH/iETH',
+      p3: 'Диапазон считается сам: ±30 тиков (±0.3%) от текущей цены. Сколько WETH нужно — посчитается ниже.',
+      btnMint: 'Добавить ликвидность',
+      l3r: 'диапазон / позиция:',
+      t4: 'микро-свап (чтобы набежала комиссия)',
+      p4: 'Открой Uniswap на паре iETH/WETH и свапни туда-обратно копейки (0.0005 WETH → iETH). Комиссия 0.01% пойдёт в пул — и почти вся тебе как LP.',
+      btnLinkSwap: 'Открыть Uniswap: iETH / WETH',
+      t5: 'забрать комиссии',
+      p5: 'Прямой вызов collect на NFT-менеджере (без multicall). tokenId подставится после шага 3.',
+      l5: 'tokenId', btnCollect: 'Collect fees (direct tx)',
+      t6: 'проверить роль',
+      p6: 'В Guild жми Check access в роли «Ink Mastery» — требование «Claim Fees from your weth/ieth liquidity position» должно стать Met.',
+      logConnected: 'Подключено: {a}',
+      logNoEth: 'Нет window.ethereum — открой в браузере с кошельком',
+      logWrapped: 'WETH получено, tx {h}…',
+      logApproved: 'Approve iETH: {h}',
+      logApproved2: 'Approve WETH: {h}',
+      logMintSent: 'Mint отправлен: {h}…',
+      logMinted: 'Позиция создана, tokenId {t}',
+      logCollectSent: 'collect отправлен: {h}…',
+      logConfirmed: 'подтверждено {h}',
+      refresh: 'Обновить балансы'
+    },
+    en: {
+      sub: 'Ink Mastery role (Guild) — steps for the WETH/iETH pair: add liquidity, accrue fees with a swap, collect them.',
+      btnConnect: 'Connect wallet',
+      t0: 'wallet and pool',
+      l0a: 'iETH in wallet', l0b: 'WETH in wallet', l0c: 'current pool tick (WETH/iETH 0.01%)',
+      t1: 'get iETH and WETH',
+      p1: 'iETH is minted at Dinero with ETH. WETH is wrapped ETH — button below:',
+      l1: 'Mint iETH:', l1b: 'WETH after:', btnWrap: 'Wrap ETH → WETH',
+      t2: 'NFT manager approvals',
+      p2: 'Allow contract 0xc083…dce8 to pull iETH and WETH — required to add liquidity.',
+      btnApprove: 'Approve iETH + WETH',
+      t3: 'add WETH/iETH liquidity',
+      p3: 'Range is computed automatically: ±30 ticks (±0.3%) around current price. Required WETH is calculated below.',
+      btnMint: 'Add liquidity',
+      l3r: 'range / position:',
+      t4: 'micro swap (to accrue fees)',
+      p4: 'Open Uniswap on iETH/WETH and swap a tiny amount both ways (0.0005 WETH → iETH). 0.01% fee goes to the pool, and mostly back to you as LP.',
+      btnLinkSwap: 'Open Uniswap: iETH / WETH',
+      t5: 'collect fees',
+      p5: 'Direct collect call on the NFT position manager (no multicall). tokenId fills in after step 3.',
+      l5: 'tokenId', btnCollect: 'Collect fees (direct tx)',
+      t6: 'check the role',
+      p6: 'In Guild press Check access for Ink Mastery — requirement «Claim Fees from your weth/ieth liquidity position» should turn Met.',
+      logConnected: 'Connected: {a}',
+      logNoEth: 'No window.ethereum — open in a browser with a wallet',
+      logWrapped: 'WETH wrapped, tx {h}…',
+      logApproved: 'Approve iETH: {h}',
+      logApproved2: 'Approve WETH: {h}',
+      logMintSent: 'Mint sent: {h}…',
+      logMinted: 'Position created, tokenId {t}',
+      logCollectSent: 'collect sent: {h}…',
+      logConfirmed: 'confirmed {h}',
+      refresh: 'Refresh balances'
+    }
+  };
+  const D = I18N[LANG];
+  const T = (k, v) => { let s = D[k] || k; if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]); return s; };
+  document.documentElement.lang = LANG;
+  document.getElementById('sub').textContent = D.sub;
+
+  const NPM = '0xc0836e5b058bbe22ae2266e1ac488a1a0fd8dce8';
+  const POOL = '0xCEbD406c420B7A490527D461D94B198e436C3564';
+  const IETH = '0x11476323d8dfcbafac942588e2f38823d2dd308e';
+  const WETH = '0x4200000000000000000000000000000000000006';
+  const MAX128 = 2n ** 128n - 1n;
+  const el = id => document.getElementById(id);
+  const eth = () => window.ethereum;
+  const rpc = (m, p) => eth().request({ method: m, params: p || [] });
+  const pad = (h, n) => h.padStart(n, '0');
+  const toHex = n => '0x' + BigInt(n).toString(16);
+  let account = null, positionId = null;
+
+  function log(msg, cls) {
+    const d = document.createElement('div');
+    if (cls) d.className = cls;
+    d.textContent = '[' + new Date().toLocaleTimeString(LANG === 'ru' ? 'ru-RU' : 'en-GB') + '] ' + msg;
+    el('log').appendChild(d);
+    el('log').scrollTop = el('log').scrollHeight;
+  }
+
+  async function call(to, data) { return rpc('eth_call', [{ to, data }, 'latest']); }
+  async function balanceOf(token, who) {
+    const r = await call(token, '0x70a08231' + pad(who.slice(2).toLowerCase(), 64));
+    return BigInt(r || '0x0');
+  }
+  function fmt(v, dec) {
+    const s = (Number(v) / 10 ** dec);
+    return s < 0.0001 ? s.toExponential(2) : s.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+  }
+  async function poolState() {
+    const r = await call(POOL, '0x3850c7bd'); // slot0
+    const h = r.slice(2);
+    const sqrtP = BigInt('0x' + h.slice(0, 64));
+    let tick = Number(BigInt('0x' + h.slice(64, 128)));
+    if (tick >= 2 ** 23) tick -= 2 ** 24;
+    return { sqrtP, tick };
+  }
+  function sqrtp(t) { return BigInt(Math.floor(1.0001 ** (t / 2) * 2 ** 96)); }
+
+  async function refreshAll() {
+    if (!account) return;
+    const ethBalW = await rpc('eth_getBalance', [account, 'latest']);
+    const weth = await balanceOf(WETH, account);
+    const ieth = await balanceOf(IETH, account);
+    el('bal').textContent = fmt(ieth, 18) + ' iETH';
+    el('balw').textContent = fmt(weth, 18) + ' WETH';
+    el('wethBal').textContent = fmt(weth, 18) + ' WETH · ' + (Number(BigInt(ethBalW)) / 1e18).toFixed(4) + ' ETH';
+    const st = await poolState();
+    el('tick').textContent = String(st.tick);
+    const a0 = await call(IETH, '0xdd62ed3e' + pad(account.slice(2).toLowerCase(), 64) + pad(NPM.slice(2), 64));
+    const a1 = await call(WETH, '0xdd62ed3e' + pad(account.slice(2).toLowerCase(), 64) + pad(NPM.slice(2), 64));
+    el('apprState').textContent = 'iETH ' + (BigInt(a0) > 2n ** 250n ? '✓' : '✗') + ' · WETH ' + (BigInt(a1) > 2n ** 250n ? '✓' : '✗');
+    const amt0 = parseFloat(el('lpAmt').value || '0.001');
+    const price = (Number(st.sqrtP) / 2 ** 96) ** 2;
+    el('mintInfo').textContent = '≈ ' + (amt0 * price).toFixed(6) + ' WETH @ ' + price.toFixed(4);
+  }
+
+  async function waitReceipt(hash) {
+    for (let i = 0; i < 60; i++) {
+      const r = await rpc('eth_getTransactionReceipt', [hash]);
+      if (r) return r;
+      await new Promise(x => setTimeout(x, 700));
+    }
+    return null;
+  }
+
+  async function send(tx) {
+    const hash = await rpc('eth_sendTransaction', [Object.assign({ from: account }, tx)]);
+    const rc = await waitReceipt(hash);
+    return { hash, rc };
+  }
+
+  async function connect() {
+    if (!eth()) { log(D.logNoEth, 'err'); return; }
+    const accs = await rpc('eth_requestAccounts');
+    account = accs[0];
+    const cid = await rpc('eth_chainId');
+    if (cid.toLowerCase() !== '0xdef1') {
+      try { await rpc('wallet_switchEthereumChain', [{ chainId: '0xdef1' }]); }
+      catch (e) { if (e.code === 4902) await rpc('wallet_addEthereumChain', [{ chainId: '0xdef1', chainName: 'Ink', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: ['https://rpc-gel.inkonchain.com'], blockExplorerUrls: ['https://explorer.inkonchain.com'] }]); }
+    }
+    ['btnWrap', 'btnApprove', 'btnMint', 'btnCollect'].forEach(id => el(id).disabled = false);
+    el('btnConnect').textContent = D.refresh;
+    log(T('logConnected', { a: account }), 'ok');
+    await refreshAll();
+  }
+
+  el('btnWrap').onclick = async () => {
+    try {
+      const amt = BigInt(Math.round(parseFloat(el('wrapAmt').value) * 1e6)) * 10n ** 12n;
+      const { hash } = await send({ to: WETH, value: toHex(amt), data: '0xd0e30db0' });
+      log(T('logWrapped', { h: hash.slice(0, 12) }), 'ok');
+      await refreshAll();
+    } catch (e) { log(String(e.message || e), 'err'); }
+  };
+
+  const approveData = spender => '0x095ea7b3' + pad(spender.slice(2).toLowerCase(), 64) + pad('f'.repeat(64), 64);
+  el('btnApprove').onclick = async () => {
+    try {
+      const r0 = await send({ to: IETH, data: approveData(NPM) });
+      log(T('logApproved', { h: r0.hash.slice(0, 12) }), 'ok');
+      const r1 = await send({ to: WETH, data: approveData(NPM) });
+      log(T('logApproved2', { h: r1.hash.slice(0, 12) }), 'ok');
+      await refreshAll();
+    } catch (e) { log(String(e.message || e), 'err'); }
+  };
+
+  function signed24(v) { const x = BigInt(v); return x < 0n ? (1n << 256n) + x : x; }
+
+  el('btnMint').onclick = async () => {
+    try {
+      const st = await poolState();
+      const tl = st.tick - 30, tu = st.tick + 30;
+      const amt0 = BigInt(Math.round(parseFloat(el('lpAmt').value || '0.001') * 1e6)) * 10n ** 12n;
+      const price = (Number(st.sqrtP) / 2 ** 96) ** 2;
+      const amt1 = BigInt(Math.floor(Number(amt0) * price * 1.01));
+      const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
+      const data = '0x88316456'
+        + pad(IETH.slice(2).toLowerCase(), 64)
+        + pad(WETH.slice(2).toLowerCase().slice(-40), 64)
+        + pad((100).toString(16), 64)
+        + pad(signed24(tl).toString(16), 64)
+        + pad(signed24(tu).toString(16), 64)
+        + pad(amt0.toString(16), 64)
+        + pad(amt1.toString(16), 64)
+        + pad('0', 64) + pad('0', 64)
+        + pad(account.slice(2).toLowerCase(), 64)
+        + pad(deadline.toString(16), 64);
+      const { hash, rc } = await send({ to: NPM, data });
+      log(T('logMintSent', { h: hash.slice(0, 12) }), 'ok');
+      if (rc && rc.logs) {
+        for (const l of rc.logs) {
+          if (l.address.toLowerCase() === NPM && l.topics[0].startsWith('0xddf252ad')) {
+            positionId = Number(BigInt(l.topics[3]));
+            el('tid').value = positionId;
+            log(T('logMinted', { t: positionId }), 'ok');
+            el('mintInfo').textContent = 'tokenId ' + positionId + ' · ticks ' + tl + '…' + tu;
+          }
+        }
+      }
+      await refreshAll();
+    } catch (e) { log(String(e.message || e), 'err'); }
+  };
+
+  el('btnLinkSwap').onclick = () => {
+    window.open('https://app.uniswap.org/swap?chain=ink&inputCurrency=' + WETH + '&outputCurrency=' + IETH, '_blank', 'noopener');
+  };
+
+  el('btnCollect').onclick = async () => {
+    try {
+      const tid = el('tid').value.trim();
+      if (!tid) return;
+      const data = '0xfc6f7865'
+        + pad(BigInt(tid).toString(16), 64)
+        + pad(account.slice(2).toLowerCase(), 64)
+        + pad(MAX128.toString(16), 64)
+        + pad(MAX128.toString(16), 64);
+      const { hash } = await send({ to: NPM, data });
+      log(T('logCollectSent', { h: hash.slice(0, 12) }), 'ok');
+    } catch (e) { log(String(e.message || e), 'err'); }
+  };
+
+  document.getElementById('btnConnect').addEventListener('click', connect);
+  document.getElementById('lpAmt').addEventListener('change', refreshAll);
+
+  // текст по-русски/английски на статические элементы
+  const map = {
+    'btnConnect': 'btnConnect', 'btnWrap': 'btnWrap', 'btnApprove': 'btnApprove', 'btnMint': 'btnMint', 'btnLinkSwap': 'btnLinkSwap', 'btnCollect': 'btnCollect',
+    'sub': 'sub', 't0': 't0', 'l0a': 'l0a', 'l0b': 'l0b', 'l0c': 'l0c',
+    't1': 't1', 'p1': 'p1', 'l1': 'l1', 'l1b': 'l1b', 't2': 't2', 'p2': 'p2',
+    't3': 't3', 'p3': 'p3', 'l3r': 'l3r', 't4': 't4', 'p4': 'p4', 't5': 't5', 'p5': 'p5',
+    'l5': 'l5', 't6': 't6', 'p6': 'p6'
+  };
+  for (const id in map) el(id).textContent = D[map[id]];
+})();
+</script>
+</body>
+</html>
