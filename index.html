@@ -37,7 +37,7 @@
 <body>
 <div class="wrap">
   <h1>INK tx booster</h1>
-  <div class="sub">Простые переводы на свой адрес в сети Ink. Самый дешёвый вариант: 0 ETH, 21000 газа.</div>
+  <div class="sub">Простые переводы на свой адрес в сети Ink. Самый дешёвый вариант: 1 wei (0.000000000000000001 ETH) на свой адрес, 21000 газа.</div>
 
   <div class="card">
     <div class="actions">
@@ -172,7 +172,7 @@
     const tx = {
       from: account,
       to: account,
-      value: '0x0',
+      value: '0x1', // 1 wei — чтобы кошелёк не принимал tx за «отмену ожидающей» (0 ETH «на себя» = cancel-паттерн)
       gas: hex(GAS),
       maxFeePerGas: hex(f.maxFeePerGas),
       maxPriorityFeePerGas: hex(f.maxPriorityFeePerGas)
