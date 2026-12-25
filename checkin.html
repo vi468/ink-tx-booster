@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guild check-in — testtest</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; background:#0b0d10; color:#e6e9ef; font:14px/1.5 -apple-system,SF Pro Text,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width: 620px; margin: 0 auto; padding: 30px 20px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .sub { color:#8b93a1; font-size:13px; margin-bottom:16px; }
+  .card { background:#12161c; border:1px solid #1e242d; border-radius:12px; padding:18px; margin-bottom:14px; }
+  button { background:#2b6cf6; color:#fff; border:0; border-radius:9px; padding:10px 16px; font-size:14px; font-weight:600; cursor:pointer; margin-right:8px; }
+  button:disabled { opacity:.45; cursor:default; }
+  input { background:#0b0d10; border:1px solid #2a323d; color:#e6e9ef; border-radius:8px; padding:7px 10px; width:120px; font:inherit; }
+  .mono { font-family: ui-monospace, SF Mono, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  #out { color:#8b93a1; }
+  .ok { color:#39c07a; } .err { color:#e06a6a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>checkIn(uint32) — direct call</h1>
+  <div class="sub">Contract 0x1d199f89257049f2d69eb431aa991975c13318c0 · Ink · Guild role «testtest»</div>
+  <div class="card">
+    <div style="margin-bottom:12px">arg0 (uint32): <input id="arg" type="number" value="0" min="0"></div>
+    <div style="margin-bottom:12px">From: <span id="rcpt" class="mono">—</span></div>
+    <button id="btnConnect">Connect wallet</button>
+    <button id="btnSend" disabled>checkIn(arg0)</button>
+  </div>
+  <div class="card"><div id="out">Not connected.</div></div>
+</div>
+<script>
+(() => {
+  const TARGET = '0x1d199f89257049f2d69eb431aa991975c13318c0';
+  const SEL = '0x30ea198a'; // checkIn(uint32)
+  let account = null;
+  const el = id => document.getElementById(id);
+  const eth = () => window.ethereum;
+  const rpc = (m, p) => eth().request({ method: m, params: p || [] });
+  const pad = (h, n) => h.padStart(n, '0');
+
+  async function ready() {
+    el('rcpt').textContent = account;
+    el('btnSend').disabled = false;
+    el('out').textContent = 'Ready.';
+  }
+  async function connect() {
+    if (!eth()) { el('out').textContent = 'No window.ethereum'; return; }
+    const accs = await rpc('eth_requestAccounts');
+    account = accs[0];
+    const cid = await rpc('eth_chainId');
+    if (cid.toLowerCase() !== '0xdef1') {
+      try { await rpc('wallet_switchEthereumChain', [{ chainId: '0xdef1' }]); }
+      catch (e) { el('out').textContent = 'Switch to Ink (chainId 0xdef1) first'; return; }
+    }
+    await ready();
+  }
+  async function send() {
+    try {
+      const arg = BigInt(el('arg').value || '0');
+      const data = SEL + pad(arg.toString(16), 64);
+      el('out').textContent = 'Sending… confirm in wallet';
+      const hash = await rpc('eth_sendTransaction', [{ from: account, to: TARGET, value: '0x0', data }]);
+      el('out').textContent = 'sent: ' + hash;
+      for (let i = 0; i < 40; i++) {
+        const r = await rpc('eth_getTransactionReceipt', [hash]);
+        if (r) { el('out').innerHTML = '<span class="ok">confirmed: ' + hash + '</span>'; return; }
+        await new Promise(x => setTimeout(x, 700));
+      }
+      el('out').textContent = 'no receipt yet: ' + hash;
+    } catch (e) { el('out').innerHTML = '<span class="err">' + (e.message || e) + '</span>'; }
+  }
+  el('btnConnect').onclick = connect;
+  el('btnSend').onclick = send;
+  if (eth()) rpc('eth_accounts').then(accs => { if (accs && accs.length) { account = accs[0]; ready(); } }).catch(()=>{});
+})();
+</script>
+</body>
+</html>
