@@ -1,12 +1,22 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en" class="pre">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>INK tx booster</title>
+<script>
+  // Язык = язык браузера: ru* -> русский, всё остальное -> английский. Без переключателей.
+  (function () {
+    var raw = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+    var lang = String(raw).toLowerCase().indexOf('ru') === 0 ? 'ru' : 'en';
+    document.documentElement.lang = lang;
+    window.__LANG = lang;
+  })();
+</script>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
+  html.pre body { visibility: hidden; }
   body { margin:0; background:#0b0d10; color:#e6e9ef; font:14px/1.5 -apple-system,SF Pro Text,Segoe UI,Roboto,sans-serif; }
   .wrap { max-width:680px; margin:0 auto; padding:28px 20px 60px; }
   h1 { font-size:20px; margin:0 0 4px; letter-spacing:-.2px; }
@@ -37,41 +47,129 @@
 <body>
 <div class="wrap">
   <h1>INK tx booster</h1>
-  <div class="sub">Простые переводы на свой адрес в сети Ink. Самый дешёвый вариант: 0 ETH, 21000 газа.</div>
+  <div class="sub" data-i18n="sub"></div>
 
   <div class="card">
     <div class="actions">
-      <button id="btnConnect">Подключить кошелёк</button>
-      <button id="btnRefresh" class="ghost" disabled>Обновить</button>
+      <button id="btnConnect" data-i18n="btnConnect"></button>
+      <button id="btnRefresh" class="ghost" disabled data-i18n="btnRefresh"></button>
     </div>
-    <div class="row" style="margin-top:12px"><span class="k">Адрес</span><span id="addr" class="mono">—</span></div>
-    <div class="row"><span class="k">Сеть</span><span id="chain">—</span></div>
-    <div class="row"><span class="k">Nonce (отправлено tx)</span><span id="nonce" class="mono">—</span></div>
+    <div class="row" style="margin-top:12px"><span class="k" data-i18n="lblAddr"></span><span id="addr" class="mono">—</span></div>
+    <div class="row"><span class="k" data-i18n="lblChain"></span><span id="chain">—</span></div>
+    <div class="row"><span class="k" data-i18n="lblNonce"></span><span id="nonce" class="mono">—</span></div>
   </div>
 
   <div class="card">
-    <div class="row"><span class="k">Цель</span><span><input id="target" type="number" value="1000" min="1"> <span class="k">tx</span></span></div>
+    <div class="row"><span class="k" data-i18n="lblTarget"></span><span><input id="target" type="number" value="1000" min="1"> <span class="k">tx</span></span></div>
     <div class="bar"><i id="bar"></i></div>
-    <div class="row"><span class="k">Осталось</span><span id="left" class="mono">—</span></div>
-    <div class="row"><span class="k">Газ сейчас</span><span id="gas" class="mono">—</span></div>
-    <div class="row"><span class="k">Цена всего остатка</span><span id="cost" class="mono">—</span></div>
+    <div class="row"><span class="k" data-i18n="lblLeft"></span><span id="left" class="mono">—</span></div>
+    <div class="row"><span class="k" data-i18n="lblGas"></span><span id="gas" class="mono">—</span></div>
+    <div class="row"><span class="k" data-i18n="lblCost"></span><span id="cost" class="mono">—</span></div>
   </div>
 
   <div class="card">
     <div class="actions">
-      <button id="btnOne" disabled>Отправить 1 tx</button>
-      <button id="btnAuto" disabled>Отправить все до цели</button>
-      <button id="btnStop" class="danger" disabled>Стоп</button>
+      <button id="btnOne" disabled data-i18n="btnOne"></button>
+      <button id="btnAuto" disabled data-i18n="btnAuto"></button>
+      <button id="btnStop" class="danger" disabled data-i18n="btnStop"></button>
     </div>
-    <div class="note" id="status">Кошелёк не подключён.</div>
+    <div class="note" id="status" data-i18n="statusIdle"></div>
   </div>
 
   <div id="log"></div>
-  <div class="note">Кошелёк спросит подтверждение на каждую транзакцию — жми «Подтвердить» в его окне. Страница ничего не хранит и никуда не отправляет: всё идёт через твой кошелёк.</div>
+  <div class="note" data-i18n="footNote"></div>
 </div>
 
 <script>
 (() => {
+  const LANG = window.__LANG || 'ru';
+  const I18N = {
+    ru: {
+      sub: 'Простые переводы на свой адрес в сети Ink. Самый дешёвый вариант: 0 ETH, 21000 газа.',
+      btnConnect: 'Подключить кошелёк',
+      btnReconnect: 'Переподключить',
+      btnRefresh: 'Обновить',
+      lblAddr: 'Адрес',
+      lblChain: 'Сеть',
+      lblNonce: 'Nonce (отправлено tx)',
+      lblTarget: 'Цель',
+      lblLeft: 'Осталось',
+      lblGas: 'Газ сейчас',
+      lblCost: 'Цена всего остатка',
+      btnOne: 'Отправить 1 tx',
+      btnAuto: 'Отправить все до цели',
+      btnStop: 'Стоп',
+      statusIdle: 'Кошелёк не подключён.',
+      statusReady: 'Готов. Каждая tx — подтверждение в кошельке.',
+      statusDisconnected: 'Кошелёк отключён.',
+      statusStopping: 'Останавливаюсь после текущей…',
+      statusConfirm: 'Подтверди в кошельке: tx {n} / {target}…',
+      statusDone: 'Отправлено за заход: {sent}{failed}.',
+      failedPart: ', ошибок: {n}',
+      footNote: 'Кошелёк спросит подтверждение на каждую транзакцию — жми «Подтвердить» в его окне. Страница ничего не хранит и никуда не отправляет: всё идёт через твой кошелёк.',
+      logNoEth: 'Нет window.ethereum — открой страницу в браузере с MetaMask / Rabby.',
+      logConnected: 'Подключено: {addr}',
+      logConnectError: 'Ошибка подключения: {err}',
+      chainNotInk: 'не Ink ({cid}) — переключи сеть',
+      logStopped: 'Остановлено.',
+      logGoalReached: 'Цель достигнута: {n} tx.',
+      logRejected: 'Отклонено в кошельке — стоп.',
+      logSendError: 'Ошибка отправки: {err}',
+      logTxSent: 'tx #{n} → {hash}…',
+      logNoReceipt: 'квитанции пока нет — жду ещё',
+      logConfirmed: 'подтверждена ✓ (nonce {n})',
+      logNotYet: 'ушла, но nonce ещё не вырос — ждём',
+      logRunEnd: '=== заход закончен. отправлено: {sent}{failed} ==='
+    },
+    en: {
+      sub: 'Simple transfers to your own address on Ink. Cheapest option: 0 ETH, 21000 gas.',
+      btnConnect: 'Connect wallet',
+      btnReconnect: 'Reconnect',
+      btnRefresh: 'Refresh',
+      lblAddr: 'Address',
+      lblChain: 'Network',
+      lblNonce: 'Nonce (tx sent)',
+      lblTarget: 'Target',
+      lblLeft: 'Left',
+      lblGas: 'Gas now',
+      lblCost: 'Cost of remaining',
+      btnOne: 'Send 1 tx',
+      btnAuto: 'Send all to target',
+      btnStop: 'Stop',
+      statusIdle: 'Wallet not connected.',
+      statusReady: 'Ready. Each tx asks for confirmation in your wallet.',
+      statusDisconnected: 'Wallet disconnected.',
+      statusStopping: 'Stopping after current…',
+      statusConfirm: 'Confirm in wallet: tx {n} / {target}…',
+      statusDone: 'Sent this run: {sent}{failed}.',
+      failedPart: ', errors: {n}',
+      footNote: 'Your wallet will ask you to confirm every transaction — press “Confirm” in its window. The page stores nothing and sends nothing anywhere: everything goes through your wallet.',
+      logNoEth: 'No window.ethereum — open the page in a browser with MetaMask / Rabby.',
+      logConnected: 'Connected: {addr}',
+      logConnectError: 'Connection error: {err}',
+      chainNotInk: 'not Ink ({cid}) — switch network',
+      logStopped: 'Stopped.',
+      logGoalReached: 'Target reached: {n} tx.',
+      logRejected: 'Rejected in wallet — stopping.',
+      logSendError: 'Send error: {err}',
+      logTxSent: 'tx #{n} → {hash}…',
+      logNoReceipt: 'no receipt yet — waiting more',
+      logConfirmed: 'confirmed ✓ (nonce {n})',
+      logNotYet: 'sent, but nonce not up yet — waiting',
+      logRunEnd: '=== run finished. sent: {sent}{failed} ==='
+    }
+  };
+  const DICT = I18N[LANG] || I18N.ru;
+  function T(key, vars) {
+    let s = DICT[key] != null ? DICT[key] : (I18N.ru[key] != null ? I18N.ru[key] : key);
+    if (vars) for (const k in vars) s = s.split('{' + k + '}').join(String(vars[k]));
+    return s;
+  }
+  function applyStaticText() {
+    document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = T(node.dataset.i18n); });
+    document.documentElement.classList.remove('pre');
+  }
+
   const INK_CHAIN_ID = '0xdef1'; // 57073
   const INK_PARAMS = {
     chainId: INK_CHAIN_ID,
@@ -89,7 +187,7 @@
 
   function log(msg, cls) {
     const box = el('log');
-    const t = new Date().toLocaleTimeString('ru-RU');
+    const t = new Date().toLocaleTimeString(LANG === 'ru' ? 'ru-RU' : 'en-GB');
     const div = document.createElement('div');
     if (cls) div.className = cls;
     div.textContent = `[${t}] ${msg}`;
@@ -110,7 +208,7 @@
   }
 
   async function connect() {
-    if (!eth()) { log('Нет window.ethereum — открой страницу в браузере с MetaMask / Rabby.', 'err'); return; }
+    if (!eth()) { log(T('logNoEth'), 'err'); return; }
     try {
       const accounts = await rpc('eth_requestAccounts');
       account = accounts[0];
@@ -126,13 +224,14 @@
       }
       el('addr').textContent = account;
       el('btnRefresh').disabled = false;
-      log('Подключено: ' + account, 'ok');
+      el('btnConnect').textContent = T('btnReconnect');
+      log(T('logConnected', { addr: account }), 'ok');
       await refresh();
       el('btnOne').disabled = false;
       el('btnAuto').disabled = false;
-      setStatus('Готов. Каждая tx — подтверждение в кошельке.');
+      setStatus(T('statusReady'));
     } catch (e) {
-      log('Ошибка подключения: ' + (e.message || e), 'err');
+      log(T('logConnectError', { err: e.message || e }), 'err');
     }
   }
 
@@ -148,7 +247,7 @@
     if (!account) return;
     try {
       const cid = await rpc('eth_chainId');
-      el('chain').textContent = cid.toLowerCase() === INK_CHAIN_ID ? 'Ink' : ('не Ink (' + cid + ') — переключи сеть');
+      el('chain').textContent = cid.toLowerCase() === INK_CHAIN_ID ? 'Ink' : T('chainNotInk', { cid });
       const n = await rpc('eth_getTransactionCount', [account, 'pending']);
       const nonce = Number(BigInt(n));
       el('nonce').textContent = nonce;
@@ -166,8 +265,7 @@
   }
 
   async function sendOne() {
-    // Nonce НЕ передаём: кошелёк ведёт очередь сам. Явный nonce, совпавший с pending,
-    // кошелёк показывает как «Отменить ожидающую транзакцию».
+    // Nonce НЕ передаём: кошелёк ведёт очередь сам.
     const f = await fees();
     const tx = {
       from: account,
@@ -199,39 +297,40 @@
     const target = Math.max(1, parseInt(el('target').value || '1000', 10));
     try {
       for (let i = 0; i < count; i++) {
-        if (stopFlag) { log('Остановлено.', 'err'); break; }
+        if (stopFlag) { log(T('logStopped'), 'err'); break; }
         const nonceNow = Number(BigInt(await rpc('eth_getTransactionCount', [account, 'pending'])));
-        if (nonceNow >= target) { log('Цель достигнута: ' + nonceNow + ' tx.', 'ok'); break; }
-        setStatus('Подтверди в кошельке: tx ' + (nonceNow + 1) + ' / ' + target + '…');
+        if (nonceNow >= target) { log(T('logGoalReached', { n: nonceNow }), 'ok'); break; }
+        setStatus(T('statusConfirm', { n: nonceNow + 1, target: target }));
         let hash;
         try {
           hash = await sendOne();
         } catch (e) {
           const msg = (e && (e.message || e.code)) ? (e.message || String(e.code)) : 'error';
-          if (String(msg).includes('reject') || e.code === 4001) { log('Отклонено в кошельке — стоп.', 'err'); break; }
-          log('Ошибка отправки: ' + msg, 'err');
+          if (String(msg).includes('reject') || e.code === 4001) { log(T('logRejected'), 'err'); break; }
+          log(T('logSendError', { err: msg }), 'err');
           failed++; sent--;
           await new Promise(res => setTimeout(res, 1200));
           continue;
         }
         sent++;
-        log('tx #' + (nonceNow + 1) + ' → ' + String(hash).slice(0, 12) + '…');
+        log(T('logTxSent', { n: nonceNow + 1, hash: String(hash).slice(0, 12) }));
         const rc = await waitReceipt(hash, 60);
-        if (!rc) log('квитанции пока нет — жду ещё', 'err');
+        if (!rc) log(T('logNoReceipt'), 'err');
         const after = Number(BigInt(await rpc('eth_getTransactionCount', [account, 'pending'])));
         el('nonce').textContent = after;
         el('left').textContent = Math.max(0, target - after);
         el('bar').style.width = Math.min(100, (after / target) * 100).toFixed(1) + '%';
-        if (after > nonceNow) log('подтверждена ✓ (nonce ' + after + ')', 'ok');
-        else log('ушла, но nonce ещё не вырос — ждём', 'err');
+        if (after > nonceNow) log(T('logConfirmed', { n: after }), 'ok');
+        else log(T('logNotYet'), 'err');
         await new Promise(res => setTimeout(res, 1200)); // пауза, чтобы кошелёк успел увидеть подтверждение
       }
     } finally {
       running = false;
       el('btnOne').disabled = false; el('btnAuto').disabled = false; el('btnStop').disabled = true;
       await refresh();
-      setStatus('Отправлено за заход: ' + Math.max(0, sent) + (failed ? ', ошибок: ' + failed : '') + '.');
-      log('=== заход закончен. отправлено: ' + Math.max(0, sent) + (failed ? ', ошибок: ' + failed : '') + ' ===');
+      const failedPart = failed ? T('failedPart', { n: failed }) : '';
+      setStatus(T('statusDone', { sent: Math.max(0, sent), failed: failedPart }));
+      log(T('logRunEnd', { sent: Math.max(0, sent), failed: failedPart }));
     }
   }
 
@@ -240,7 +339,7 @@
   el('target').addEventListener('change', refresh);
   el('btnOne').addEventListener('click', () => run(1));
   el('btnAuto').addEventListener('click', () => run(100000));
-  el('btnStop').addEventListener('click', () => { stopFlag = true; setStatus('Останавливаюсь после текущей…'); });
+  el('btnStop').addEventListener('click', () => { stopFlag = true; setStatus(T('statusStopping')); });
 
   async function attachAccount(accounts) {
     if (!accounts || !accounts.length) {
@@ -255,7 +354,8 @@
       el('btnRefresh').disabled = true;
       el('btnOne').disabled = true;
       el('btnAuto').disabled = true;
-      setStatus('Кошелёк отключён.');
+      el('btnConnect').textContent = T('btnConnect');
+      setStatus(T('statusDisconnected'));
       return;
     }
     account = accounts[0];
@@ -263,9 +363,9 @@
     el('btnRefresh').disabled = false;
     el('btnOne').disabled = false;
     el('btnAuto').disabled = false;
-    el('btnConnect').textContent = 'Переподключить';
+    el('btnConnect').textContent = T('btnReconnect');
     await refresh();
-    setStatus('Готов. Каждая tx — подтверждение в кошельке.');
+    setStatus(T('statusReady'));
   }
 
   // Уже разрешённый кошелёк подхватываем сразу при открытии страницы (без повторного клика).
@@ -274,6 +374,7 @@
     try { await attachAccount(await rpc('eth_accounts')); } catch (e) { /* тихо */ }
   }
 
+  applyStaticText();
   if (eth()) {
     eth().on && eth().on('chainChanged', async () => { if (account) await refresh(); });
     eth().on && eth().on('accountsChanged', async accs => { await attachAccount(accs); });
