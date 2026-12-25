@@ -166,7 +166,8 @@
   }
 
   async function sendOne() {
-    const n = await rpc('eth_getTransactionCount', [account, 'pending']);
+    // Nonce НЕ передаём: кошелёк ведёт очередь сам. Явный nonce, совпавший с pending,
+    // кошелёк показывает как «Отменить ожидающую транзакцию».
     const f = await fees();
     const tx = {
       from: account,
@@ -174,8 +175,7 @@
       value: '0x0',
       gas: hex(GAS),
       maxFeePerGas: hex(f.maxFeePerGas),
-      maxPriorityFeePerGas: hex(f.maxPriorityFeePerGas),
-      nonce: n
+      maxPriorityFeePerGas: hex(f.maxPriorityFeePerGas)
     };
     const hash = await rpc('eth_sendTransaction', [tx]);
     return hash;
@@ -216,7 +216,8 @@
         }
         sent++;
         log('tx #' + (nonceNow + 1) + ' → ' + String(hash).slice(0, 12) + '…');
-        await waitReceipt(hash, 30);
+        const rc = await waitReceipt(hash, 60);
+        if (!rc) log('квитанции пока нет — жду ещё', 'err');
         const after = Number(BigInt(await rpc('eth_getTransactionCount', [account, 'pending'])));
         el('nonce').textContent = after;
         el('left').textContent = Math.max(0, target - after);
