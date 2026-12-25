@@ -224,7 +224,7 @@
         el('bar').style.width = Math.min(100, (after / target) * 100).toFixed(1) + '%';
         if (after > nonceNow) log('подтверждена ✓ (nonce ' + after + ')', 'ok');
         else log('ушла, но nonce ещё не вырос — ждём', 'err');
-        await new Promise(res => setTimeout(res, 350));
+        await new Promise(res => setTimeout(res, 1200)); // пауза, чтобы кошелёк успел увидеть подтверждение
       }
     } finally {
       running = false;
