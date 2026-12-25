@@ -241,10 +241,43 @@
   el('btnAuto').addEventListener('click', () => run(100000));
   el('btnStop').addEventListener('click', () => { stopFlag = true; setStatus('Останавливаюсь после текущей…'); });
 
-  if (eth()) {
-    eth().on && eth().on('chainChanged', () => location.reload());
-    eth().on && eth().on('accountsChanged', () => location.reload());
+  async function attachAccount(accounts) {
+    if (!accounts || !accounts.length) {
+      account = null;
+      el('addr').textContent = '—';
+      el('chain').textContent = '—';
+      el('nonce').textContent = '—';
+      el('left').textContent = '—';
+      el('gas').textContent = '—';
+      el('cost').textContent = '—';
+      el('bar').style.width = '0%';
+      el('btnRefresh').disabled = true;
+      el('btnOne').disabled = true;
+      el('btnAuto').disabled = true;
+      setStatus('Кошелёк отключён.');
+      return;
+    }
+    account = accounts[0];
+    el('addr').textContent = account;
+    el('btnRefresh').disabled = false;
+    el('btnOne').disabled = false;
+    el('btnAuto').disabled = false;
+    el('btnConnect').textContent = 'Переподключить';
+    await refresh();
+    setStatus('Готов. Каждая tx — подтверждение в кошельке.');
   }
+
+  // Уже разрешённый кошелёк подхватываем сразу при открытии страницы (без повторного клика).
+  async function restore() {
+    if (!eth()) return;
+    try { await attachAccount(await rpc('eth_accounts')); } catch (e) { /* тихо */ }
+  }
+
+  if (eth()) {
+    eth().on && eth().on('chainChanged', async () => { if (account) await refresh(); });
+    eth().on && eth().on('accountsChanged', async accs => { await attachAccount(accs); });
+  }
+  restore();
 })();
 </script>
 </body>
